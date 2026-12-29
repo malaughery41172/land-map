@@ -36,12 +36,12 @@ const fmt=n=>'$'+n.toLocaleString();
 const markers=P.map(p=>{const m=L.circleMarker([p.lat,p.lon],{radius:9,color:'#222',weight:1,fillColor:C[p.category],fillOpacity:.9})
  .bindPopup('<b><a href="'+p.url+'" target="_blank">'+p.name+'</a></b><br>'+fmt(p.price)+' &middot; '+(p.size||'')+(p.miles?' &middot; ~'+p.miles+' mi':'')+'<br><i>'+p.category+'</i><br>'+(p.notes||'')+(p.approx_pin?'<br><small>Pin is approximate (area only)</small>':''))
  .bindTooltip(p.name+' &ndash; '+fmt(p.price));m.p=p;return m;});
-const on=new Set(Object.keys(C)); let maxPrice=MAXP;
-function apply(){let n=0;markers.forEach(m=>{const show=on.has(m.p.category)&&m.p.price<=maxPrice;
+const on=new Set(Object.keys(C)); let maxPrice=MAXP, maxMi=200+10;
+function apply(){let n=0;markers.forEach(m=>{const show=on.has(m.p.category)&&m.p.price<=maxPrice&&(m.p.miles||0)<=maxMi;
   if(show){if(!map.hasLayer(m))m.addTo(map);n++;}else if(map.hasLayer(m))map.removeLayer(m);});
   document.getElementById('shown').textContent=n+' of '+P.length+' shown';
   document.querySelectorAll('.tcb').forEach(cb=>cb.checked=on.has(cb.value));
-  try{history.replaceState(null,'','#'+encodeURIComponent(JSON.stringify({t:[...on],p:maxPrice})));}catch(e){}}
+  try{history.replaceState(null,'','#'+encodeURIComponent(JSON.stringify({t:[...on],p:maxPrice,m:maxMi})));}catch(e){}}
 const ctl=L.control({position:'topright'});
 ctl.onAdd=()=>{const d=L.DomUtil.create('div','panel');L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);
  const cnt=k=>P.filter(p=>p.category===k).length;
@@ -50,6 +50,7 @@ ctl.onAdd=()=>{const d=L.DomUtil.create('div','panel');L.DomEvent.disableClickPr
   Object.entries(C).map(([k,v])=>'<div class="row"><label><input type="checkbox" class="tcb" value="'+k+'" checked><span class="dot" style="background:'+v+'"></span>'+k+' <span class="cnt">('+cnt(k)+')</span></label><button class="only" data-k="'+k+'">only</button></div>').join('')+
   '<div class="btns"><button id="all">Show all</button><button id="none">Hide all</button></div>'+
   '<div class="sec"><b>Max price:</b> <span id="pv"></span><input type="range" id="price" min="50000" max="'+MAXP+'" step="10000" value="'+MAXP+'"></div>'+
+  '<div class="sec"><b>Max distance:</b> <span id="mv"></span><input type="range" id="dist" min="10" max="'+(200+10)+'" step="5" value="'+(200+10)+'"></div>'+
   '<div class="sec"><span id="shown"></span><br><small>&#127968; Home &middot; dashed ring = 200 mi<br>Click a pin for details &amp; listing link</small></div></div>';
  return d;};
 ctl.addTo(map);
@@ -58,8 +59,10 @@ document.querySelectorAll('.only[data-k]').forEach(b=>b.onclick=()=>{on.clear();
 document.getElementById('all').onclick=()=>{Object.keys(C).forEach(k=>on.add(k));apply();};
 document.getElementById('none').onclick=()=>{on.clear();apply();};
 const pr=document.getElementById('price'),pv=document.getElementById('pv');
-pr.oninput=()=>{maxPrice=+pr.value;pv.textContent=fmt(maxPrice);apply();};
+pr.oninput=()=>{maxPrice=+pr.value;pv.textContent=fmt(maxPrice);mv.textContent=maxMi+' mi';apply();};
+const dr=document.getElementById('dist'),mv=document.getElementById('mv');
+dr.oninput=()=>{maxMi=+dr.value;mv.textContent=maxMi+' mi';apply();};
 document.getElementById('toggle').onclick=()=>document.querySelector('.panel').classList.toggle('collapsed');
-try{const s=JSON.parse(decodeURIComponent(location.hash.slice(1)));if(s.t){on.clear();s.t.forEach(k=>C[k]&&on.add(k));}if(s.p){maxPrice=Math.min(+s.p,MAXP);pr.value=maxPrice;}}catch(e){}
-pv.textContent=fmt(maxPrice);apply();
+try{const s=JSON.parse(decodeURIComponent(location.hash.slice(1)));if(s.t){on.clear();s.t.forEach(k=>C[k]&&on.add(k));}if(s.p){maxPrice=Math.min(+s.p,MAXP);pr.value=maxPrice;}if(s.m){maxMi=+s.m;dr.value=maxMi;}}catch(e){}
+pv.textContent=fmt(maxPrice);mv.textContent=maxMi+' mi';apply();
 </script></body></html>
